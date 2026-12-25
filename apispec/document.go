@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -64,11 +65,28 @@ func decodeRoot(data []byte) (*yaml.Node, error) {
 	if document.Kind != yaml.DocumentNode || len(document.Content) == 0 {
 		return nil, ErrUnreadable
 	}
+	if containsItself(&document, nil) {
+		return nil, fmt.Errorf("%w: an anchor contains itself", ErrUnreadable)
+	}
 	root := resolveAlias(document.Content[0])
 	if root.Kind != yaml.MappingNode {
 		return nil, &ValidationError{Problems: []string{"the document root must be an object"}}
 	}
 	return root, nil
+}
+
+// containsItself reports an alias inside the node it stands for. Every walk of
+// the document follows aliases, so such a document has no end.
+func containsItself(node *yaml.Node, anchored []*yaml.Node) bool {
+	if node.Kind == yaml.AliasNode {
+		return slices.Contains(anchored, node.Alias)
+	}
+	if node.Anchor != "" {
+		anchored = append(anchored, node)
+	}
+	return slices.ContainsFunc(node.Content, func(child *yaml.Node) bool {
+		return containsItself(child, anchored)
+	})
 }
 
 func checkOpenAPIVersion(root *yaml.Node) error {
