@@ -3,6 +3,7 @@ package apispec
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -245,7 +246,7 @@ func missingStandardResponses(operation operationRecord, profile *operationProfi
 	}
 	var missing []string
 	lowest := 1.0
-	for _, status := range sortedKeys(profile.statusCodes) {
+	for _, status := range slices.Sorted(maps.Keys(profile.statusCodes)) {
 		share := profile.share(profile.statusCodes[status])
 		if isErrorStatus(status) && share >= majority && !declared[status] {
 			missing = append(missing, status)
@@ -317,7 +318,7 @@ func (b *baseline) missingDescription(operation operationRecord) []Finding {
 func missingExtensions(operation operationRecord, profile *operationProfile, label string) []Finding {
 	var missing []string
 	lowest := 1.0
-	for _, key := range sortedKeys(profile.extensions) {
+	for _, key := range slices.Sorted(maps.Keys(profile.extensions)) {
 		share := profile.share(profile.extensions[key])
 		if share >= majority && lookup(operation.node, key) == nil {
 			missing = append(missing, key)

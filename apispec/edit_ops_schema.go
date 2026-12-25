@@ -1,7 +1,9 @@
 package apispec
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -72,12 +74,8 @@ func (e *editor) setRef() error {
 	return nil
 }
 
-func (e *editor) requiredList(schema *yaml.Node) (*yaml.Node, error) {
-	return e.ensureSeq(schema, kindSchema, "required")
-}
-
 func (e *editor) addRequired(schema *yaml.Node, name string) error {
-	list, err := e.requiredList(schema)
+	list, err := e.ensureSeq(schema, kindSchema, "required")
 	if err != nil {
 		return err
 	}
@@ -221,13 +219,18 @@ func schemaTypeName(schema *yaml.Node) string {
 func (e *editor) enumItem(typ, value string) (*yaml.Node, error) {
 	switch typ {
 	case typeInteger:
-		if _, err := strconv.ParseInt(value, 10, 64); err != nil {
+		number, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
 			return nil, e.refusef("enum value %q is not an integer", value)
 		}
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: tagInt, Value: value}, nil
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: tagInt, Value: strconv.FormatInt(number, 10)}, nil
 	case typeNumber:
-		if _, err := strconv.ParseFloat(value, 64); err != nil {
+		number, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
 			return nil, e.refusef("enum value %q is not a number", value)
+		}
+		if !json.Valid([]byte(value)) {
+			value = strconv.FormatFloat(number, 'g', -1, 64)
 		}
 		return &yaml.Node{Kind: yaml.ScalarNode, Tag: tagFloat, Value: value}, nil
 	case typeBoolean:
@@ -335,7 +338,9 @@ func collectReferences(node *yaml.Node, path, schemaTokens []string, skip *yaml.
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(node.Content); i += nodesPerEntry {
 			key, value := node.Content[i], node.Content[i+1]
-			if key.Value == refKey && value.Kind == yaml.ScalarNode && refTargets(value.Value, schemaTokens) {
+			targets := key.Value == refKey && refTargets(value.Value, schemaTokens) ||
+				isDiscriminatorMapping(path) && mappingTargets(value.Value, schemaTokens)
+			if targets && value.Kind == yaml.ScalarNode {
 				found.total++
 				if len(found.pointers) < maxListedRefs {
 					found.pointers = append(found.pointers, pointerFromTokens(path))
@@ -350,6 +355,16 @@ func collectReferences(node *yaml.Node, path, schemaTokens []string, skip *yaml.
 		}
 	case yaml.DocumentNode, yaml.ScalarNode, yaml.AliasNode:
 	}
+}
+
+func isDiscriminatorMapping(path []string) bool {
+	return len(path) > 1 && path[len(path)-1] == "mapping" && path[len(path)-2] == "discriminator"
+}
+
+// mappingTargets reads a discriminator mapping value: a reference or a bare
+// schema name.
+func mappingTargets(value string, schemaTokens []string) bool {
+	return value == schemaTokens[len(schemaTokens)-1] || refTargets(value, schemaTokens)
 }
 
 func appendToken(path []string, token string) []string {

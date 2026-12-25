@@ -9,7 +9,7 @@ func (e *editor) checkParameterFree(list, self *yaml.Node, name, in string) erro
 		if other == self {
 			continue
 		}
-		if otherName, otherIn := e.parameterIdentity(other); otherName == name && otherIn == in {
+		if otherName, otherIn := parameterIdentity(e.root, other); otherName == name && otherIn == in {
 			return e.refusef("parameter %s in %s already exists", name, in)
 		}
 	}
@@ -22,7 +22,7 @@ func (e *editor) setParameterField() error {
 	if err != nil {
 		return err
 	}
-	name, in := e.parameterIdentity(parameter.node)
+	name, in := parameterIdentity(e.root, parameter.node)
 	switch c.Field {
 	case "name":
 		if err = e.checkParameterFree(parameter.owner, parameter.node, c.Value, in); err != nil {

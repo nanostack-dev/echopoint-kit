@@ -67,6 +67,24 @@ paths:
 			t.Errorf("got %q, %v", got, err)
 		}
 	})
+	t.Run("a parameter through a $ref into a list", func(t *testing.T) {
+		indexed := []byte(`openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /a:
+    get:
+      parameters:
+        - {name: q, in: query}
+  /b:
+    get:
+      parameters:
+        - $ref: '#/paths/~1a/get/parameters/0'
+`)
+		got, err := apispec.ParameterPointer(indexed, "get", "/b", "q", "query")
+		if err != nil || got != "/paths/~1b/get/parameters/0" {
+			t.Errorf("got %q, %v", got, err)
+		}
+	})
 	t.Run("a missing operation", func(t *testing.T) {
 		_, err := apispec.ParameterPointer(document, "post", "/pets/{petId}", "limit", "query")
 		if !errors.Is(err, apispec.ErrCommand) {

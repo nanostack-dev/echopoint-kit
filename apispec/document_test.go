@@ -121,6 +121,25 @@ func TestParseRefusesUnreadableDocument(t *testing.T) {
 	}
 }
 
+func TestParseRefusesAnAnchorThatContainsItself(t *testing.T) {
+	const cyclic = `openapi: 3.0.3
+info: {title: Cycle, version: 1.0.0}
+paths: {}
+components:
+  schemas:
+    A: &a
+      properties:
+        b: *a
+`
+	if _, err := apispec.Parse([]byte(cyclic)); !errors.Is(err, apispec.ErrUnreadable) {
+		t.Fatalf("got %v, want ErrUnreadable", err)
+	}
+	shared := strings.Replace(cyclic, "b: *a", "b: {type: string}\n    B: *a", 1)
+	if _, err := apispec.Parse([]byte(shared)); err != nil {
+		t.Fatalf("an anchor used twice: %v", err)
+	}
+}
+
 func TestParseRefusesUnresolvableInternalRef(t *testing.T) {
 	_, err := apispec.Parse([]byte(`openapi: 3.0.3
 info:

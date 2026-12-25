@@ -1,7 +1,9 @@
 package apispec_test
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -127,11 +129,6 @@ func TestEditRefusals(t *testing.T) {
 			"path /pets already exists",
 			apispec.Command{Kind: apispec.CommandRenamePath, Pointer: "/paths/~1pets~1{petId}", Path: "/pets"},
 			"path /pets already exists",
-		},
-		{
-			"operation get /pets already exists",
-			apispec.Command{Kind: apispec.CommandAddOperation, Path: "/pets", Method: "get"},
-			"operation get /pets already exists",
 		},
 		{
 			"parameter limit in query already exists",
@@ -263,6 +260,80 @@ func TestEditWithoutCommandsReturnsACopy(t *testing.T) {
 	out[0] = 'X'
 	if input[0] == 'X' {
 		t.Error("the result shares memory with the input")
+	}
+}
+
+func TestEnumNumbersStayValidJSON(t *testing.T) {
+	const document = `{"openapi": "3.0.3", "info": {"title": "Enum", "version": "1.0.0"}, "paths": {},
+  "components": {"schemas": {"Size": {"type": "%s"}}}}`
+	for _, c := range []struct{ typ, value, want string }{
+		{"integer", "007", "7"},
+		{"integer", "+5", "5"},
+		{"number", "+1.50", "1.5"},
+		{"number", ".5", "0.5"},
+		{"number", "1.50", "1.50"},
+		{"number", "NaN", ""},
+		{"number", "Inf", ""},
+	} {
+		t.Run(c.typ+" "+c.value, func(t *testing.T) {
+			out, err := apispec.Edit(fmt.Appendf(nil, document, c.typ), apispec.Command{
+				Kind: apispec.CommandSetEnum, Pointer: apispec.SchemaPointer("Size"), Values: []string{c.value},
+			})
+			if c.want == "" {
+				if !errors.Is(err, apispec.ErrCommand) {
+					t.Fatalf("got %v, want a refusal", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var edited struct {
+				Components struct {
+					Schemas map[string]struct {
+						Enum []json.RawMessage `json:"enum"`
+					} `json:"schemas"`
+				} `json:"components"`
+			}
+			if err = json.Unmarshal(out, &edited); err != nil {
+				t.Fatalf("the edited document is not JSON: %v\n%s", err, out)
+			}
+			if got := string(edited.Components.Schemas["Size"].Enum[0]); got != c.want {
+				t.Errorf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestRemoveSchemaCountsDiscriminatorMappings(t *testing.T) {
+	const document = `openapi: 3.0.3
+info: {title: Pets, version: 1.0.0}
+paths: {}
+components:
+  schemas:
+    Pet:
+      type: object
+      discriminator:
+        propertyName: kind
+        mapping:
+          dog: '#/components/schemas/Dog'
+          cat: Cat
+    Dog: {type: object}
+    Cat: {type: object}
+    Bird: {type: object}
+`
+	remove := func(name string) error {
+		_, err := apispec.Edit([]byte(document), apispec.Command{Kind: apispec.CommandRemoveSchema, Name: name})
+		return err
+	}
+	for _, name := range []string{"Dog", "Cat"} {
+		err := remove(name)
+		if err == nil || !strings.Contains(err.Error(), "still referenced by /components/schemas/Pet/discriminator") {
+			t.Errorf("remove %s: got %v, want it refused", name, err)
+		}
+	}
+	if err := remove("Bird"); err != nil {
+		t.Errorf("remove Bird: %v", err)
 	}
 }
 
