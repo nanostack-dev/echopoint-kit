@@ -1,9 +1,11 @@
 # Testing
 
 ```sh
-go test -race ./...
+go test ./...
 golangci-lint run --path-mode=abs
 ```
+
+Run the tests without `-race` locally: no package here, nor any module it imports, starts a goroutine, so the race detector has nothing to find, and it multiplies the CPU time of the large Stripe fixtures by about 12 and their memory by 3. A change that adds concurrency needs a test that exercises it and a local `go test -race ./...`.
 
 The [CI workflow](../../.github/workflows/ci.yml) runs lint and race-enabled tests with `-count=1 -timeout 10m`. Full tests exercise the large Stripe fixture and the WebAssembly parity test. Without Node, parity skips; `-short` also skips the WebAssembly build and large fixtures. Report these skips accurately.
 
