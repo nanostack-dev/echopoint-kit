@@ -120,13 +120,13 @@ func (e *editor) setTags() error {
 
 // parameterIdentity is the name and location of a parameter, read through a
 // local $ref when the parameter is one.
-func (e *editor) parameterIdentity(parameter *yaml.Node) (string, string) {
+func parameterIdentity(root, parameter *yaml.Node) (string, string) {
 	if ref := fieldNode(parameter, refKey); ref != nil {
 		tokens, err := parsePointerTokens(ref.Value)
 		if err != nil {
 			return "", ""
 		}
-		if resolved, status := e.walk(tokens); status == lookupFound {
+		if resolved, status := walk(root, tokens); status == lookupFound {
 			parameter = resolved.node
 		}
 	}
@@ -135,7 +135,7 @@ func (e *editor) parameterIdentity(parameter *yaml.Node) (string, string) {
 
 func (e *editor) declaresPathParameter(owner *yaml.Node, name string) bool {
 	for _, parameter := range sequenceItems(owner, "parameters") {
-		declaredName, in := e.parameterIdentity(parameter)
+		declaredName, in := parameterIdentity(e.root, parameter)
 		if declaredName == name && in == locationPath {
 			return true
 		}

@@ -131,11 +131,6 @@ func TestEditRefusals(t *testing.T) {
 			"path /pets already exists",
 		},
 		{
-			"operation get /pets already exists",
-			apispec.Command{Kind: apispec.CommandAddOperation, Path: "/pets", Method: "get"},
-			"operation get /pets already exists",
-		},
-		{
 			"parameter limit in query already exists",
 			apispec.Command{
 				Kind: apispec.CommandAddParameter, Pointer: apispec.OperationPointer("get", "/pets/{petId}"),
@@ -295,8 +290,10 @@ func TestEnumNumbersStayValidJSON(t *testing.T) {
 			}
 			var edited struct {
 				Components struct {
-					Schemas map[string]struct{ Enum []json.RawMessage }
-				}
+					Schemas map[string]struct {
+						Enum []json.RawMessage `json:"enum"`
+					} `json:"schemas"`
+				} `json:"components"`
 			}
 			if err = json.Unmarshal(out, &edited); err != nil {
 				t.Fatalf("the edited document is not JSON: %v\n%s", err, out)

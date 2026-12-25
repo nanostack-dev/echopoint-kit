@@ -74,12 +74,8 @@ func (e *editor) setRef() error {
 	return nil
 }
 
-func (e *editor) requiredList(schema *yaml.Node) (*yaml.Node, error) {
-	return e.ensureSeq(schema, kindSchema, "required")
-}
-
 func (e *editor) addRequired(schema *yaml.Node, name string) error {
-	list, err := e.requiredList(schema)
+	list, err := e.ensureSeq(schema, kindSchema, "required")
 	if err != nil {
 		return err
 	}

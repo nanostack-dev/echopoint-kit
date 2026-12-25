@@ -116,8 +116,8 @@ const (
 	lookupViaAlias
 )
 
-func (e *editor) walk(tokens []string) (target, lookupStatus) {
-	current := target{tokens: tokens, node: e.root}
+func walk(root *yaml.Node, tokens []string) (target, lookupStatus) {
+	current := target{tokens: tokens, node: root}
 	for _, token := range tokens {
 		node := current.node
 		switch node.Kind {
@@ -159,7 +159,7 @@ func (e *editor) at(pointer, noun string, shape pointerShape) (target, error) {
 	if shape != nil && !shape(tokens) {
 		return target{}, e.refusef("no %s at %s", noun, normalized)
 	}
-	found, status := e.walk(tokens)
+	found, status := walk(e.root, tokens)
 	switch status {
 	case lookupViaAlias:
 		return target{}, e.refusef("%s goes through an alias: edit the anchored node instead", normalized)
@@ -214,7 +214,7 @@ func (e *editor) parameter(pointer string) (target, error) {
 // parent is the node above the last count tokens of a target.
 func (e *editor) above(found target, count int) (target, error) {
 	tokens := found.tokens[:len(found.tokens)-count]
-	parent, status := e.walk(tokens)
+	parent, status := walk(e.root, tokens)
 	if status != lookupFound || parent.node.Kind != yaml.MappingNode {
 		return target{}, e.refusef("no object at %s", pointerFromTokens(tokens))
 	}

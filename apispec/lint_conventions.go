@@ -1,7 +1,6 @@
 package apispec
 
 import (
-	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -172,13 +171,4 @@ func isSharedErrorShape(response *yaml.Node) bool {
 		}
 	}
 	return false
-}
-
-func sortedKeys(counts map[string]int) []string {
-	keys := make([]string, 0, len(counts))
-	for key := range counts {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
 }

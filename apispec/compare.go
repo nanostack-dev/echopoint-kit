@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oasdiff/oasdiff/checker"
 	"github.com/oasdiff/oasdiff/checker/metaschema"
 	"github.com/oasdiff/oasdiff/checker/rules"
@@ -113,8 +112,8 @@ func diffDocuments(base, revision *Document) (*diff.Diff, *diff.OperationsSource
 				failure = &ComparisonError{Reason: fmt.Sprint(recovered)}
 			}
 		}()
-		baseInfo := &load.SpecInfo{Url: "base", Spec: withoutVersion(base.spec)}
-		revisionInfo := &load.SpecInfo{Url: "revision", Spec: withoutVersion(revision.spec)}
+		baseInfo := &load.SpecInfo{Url: "base", Spec: base.WithVersion("").spec}
+		revisionInfo := &load.SpecInfo{Url: "revision", Spec: revision.WithVersion("").spec}
 		var err error
 		report, sources, err = diff.GetWithOperationsSourcesMap(diff.NewConfig(), baseInfo, revisionInfo)
 		if err != nil {
@@ -125,17 +124,6 @@ func diffDocuments(base, revision *Document) (*diff.Diff, *diff.OperationsSource
 		return nil, nil, failure
 	}
 	return report, sources, nil
-}
-
-func withoutVersion(spec *openapi3.T) *openapi3.T {
-	clone := *spec
-	info := openapi3.Info{}
-	if spec.Info != nil {
-		info = *spec.Info
-	}
-	info.Version = ""
-	clone.Info = &info
-	return &clone
 }
 
 func checkerChanges(report *diff.Diff, sources *diff.OperationsSourcesMap) []Change {

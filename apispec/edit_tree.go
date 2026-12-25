@@ -298,27 +298,10 @@ func findParameter(root *yaml.Node, owner []string, name, in string) (string, bo
 		node = fieldNode(node, token)
 	}
 	for index, parameter := range sequenceItems(node, "parameters") {
-		declaredName, declaredIn := parameterIdentityIn(root, parameter)
+		declaredName, declaredIn := parameterIdentity(root, parameter)
 		if declaredName == name && declaredIn == in {
 			return pointerFromTokens(append(slices.Clone(owner), "parameters", strconv.Itoa(index))), true
 		}
 	}
 	return "", false
-}
-
-func parameterIdentityIn(root, parameter *yaml.Node) (string, string) {
-	if ref := fieldNode(parameter, refKey); ref != nil {
-		tokens, err := parsePointerTokens(ref.Value)
-		if err != nil {
-			return "", ""
-		}
-		node := root
-		for _, token := range tokens {
-			node = fieldNode(node, token)
-		}
-		if node != nil {
-			parameter = node
-		}
-	}
-	return scalarText(fieldNode(parameter, "name")), scalarText(fieldNode(parameter, "in"))
 }
